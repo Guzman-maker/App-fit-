@@ -1,0 +1,10 @@
+{
+  "name": "THERAPYPRO SUITE",
+  "short_name": "TherapyPro",
+  "theme_color": "#6366F1",
+  "background_color": "#0B1020",
+  "display": "standalone",
+  "scope": "/",
+  "start_url": "/",
+  "icons": []
+}
