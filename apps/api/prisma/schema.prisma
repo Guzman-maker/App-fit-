@@ -1,0 +1,154 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  THERAPIST
+}
+
+enum AppointmentStatus {
+  SCHEDULED
+  COMPLETED
+  CANCELLED
+}
+
+enum ReminderType {
+  EMAIL
+  SMS
+}
+
+enum ReminderStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+enum InvoiceStatus {
+  DRAFT
+  OPEN
+  PAID
+  VOID
+}
+
+enum Plan {
+  BASIC
+  PRO
+  BUSINESS
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  PAST_DUE
+  CANCELED
+  INCOMPLETE
+}
+
+model User {
+  id             String        @id @default(cuid())
+  email          String        @unique
+  passwordHash   String
+  name           String
+  role           UserRole      @default(THERAPIST)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+  therapistPatients Patient[]  @relation("TherapistPatients")
+  appointmentsAsTherapist Appointment[] @relation("TherapistAppointments")
+  subscription   Subscription?
+}
+
+model Patient {
+  id           String       @id @default(cuid())
+  therapist    User         @relation("TherapistPatients", fields: [therapistId], references: [id])
+  therapistId  String
+  firstName    String
+  lastName     String
+  email        String?
+  phone        String?
+  dateOfBirth  DateTime?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  notes        ClinicalNote[]
+  appointments Appointment[]
+  invoices     Invoice[]
+  portalSessions PatientPortalSession[]
+}
+
+model Appointment {
+  id           String           @id @default(cuid())
+  patient      Patient          @relation(fields: [patientId], references: [id])
+  patientId    String
+  therapist    User             @relation("TherapistAppointments", fields: [therapistId], references: [id])
+  therapistId  String
+  start        DateTime
+  end          DateTime
+  location     String?
+  status       AppointmentStatus @default(SCHEDULED)
+  notes        String?
+  createdAt    DateTime @default(now())
+  reminders    Reminder[]
+  clinicalNote ClinicalNote?
+}
+
+model ClinicalNote {
+  id            String      @id @default(cuid())
+  patient       Patient     @relation(fields: [patientId], references: [id])
+  patientId     String
+  therapist     User        @relation(fields: [therapistId], references: [id])
+  therapistId   String
+  appointment   Appointment? @relation(fields: [appointmentId], references: [id])
+  appointmentId String?
+  content       String
+  createdAt     DateTime @default(now())
+}
+
+model Reminder {
+  id            String          @id @default(cuid())
+  appointment   Appointment     @relation(fields: [appointmentId], references: [id])
+  appointmentId String
+  type          ReminderType
+  scheduledAt   DateTime
+  sentAt        DateTime?
+  status        ReminderStatus  @default(PENDING)
+  error         String?
+}
+
+model Invoice {
+  id                String        @id @default(cuid())
+  patient           Patient       @relation(fields: [patientId], references: [id])
+  patientId         String
+  therapist         User          @relation(fields: [therapistId], references: [id])
+  therapistId       String
+  amountCents       Int
+  currency          String        @default("usd")
+  status            InvoiceStatus @default(DRAFT)
+  stripeInvoiceId   String?
+  stripePaymentIntentId String?
+  dueDate           DateTime?
+  createdAt         DateTime      @default(now())
+}
+
+model Subscription {
+  id                  String               @id @default(cuid())
+  user                User                 @relation(fields: [userId], references: [id])
+  userId              String               @unique
+  plan                Plan                 @default(BASIC)
+  status              SubscriptionStatus   @default(INCOMPLETE)
+  stripeCustomerId    String?
+  stripeSubscriptionId String?
+  currentPeriodEnd    DateTime?
+}
+
+model PatientPortalSession {
+  id         String   @id @default(cuid())
+  patient    Patient  @relation(fields: [patientId], references: [id])
+  patientId  String
+  token      String   @unique
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+}
